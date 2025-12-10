@@ -81,12 +81,11 @@ IntegerWord vector_mod(const IntegerWord* V, std::size_t N, IntegerWord mod) {
         for (std::size_t i = end; start < i;) {
             sum = add_mod(times_word(sum, mod), V[--i], mod);
         }
-        threads_results[thread_num].value = sum;
-        for (size_t i = 1, ii = 2; i < total_threads; i = ii, ii += ii) {
+        threads_results[thread_num].value = mul_mod(sum, word_pow_mod(start, mod), mod);
+        for (size_t step = 1, round = 2; step < total_threads; step = round, round += round) {
             bar.arrive_and_wait();
-            if (thread_num % ii == 0 && thread_num + i < total_threads) {
-                auto neighbor = vector_thread_range(N, total_threads, thread_num + i);
-                threads_results[thread_num].value = add_mod(threads_results[thread_num].value, mul_mod(threads_results[thread_num + i].value, word_pow_mod(neighbor.start - start, mod), mod), mod);
+            if (thread_num % round == 0 && thread_num + step < total_threads) {
+                threads_results[thread_num].value = add_mod(threads_results[thread_num].value, threads_results[thread_num + step].value, mod);
             }
         }
     };
