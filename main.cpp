@@ -62,8 +62,8 @@ void fft_core(const std::complex<double>* inp, std::complex<double>* out, std::s
         {
             if (thread_id + 1 <= total_data / group_length)
             {
-                auto [b, e] = thread_task_range(total_data / group_length, thread_count, thread_id);
-                for (std::size_t group = b; group < e; group++)
+                auto [start, end] = thread_task_range(total_data / group_length, thread_count, thread_id);
+                for (std::size_t group = start; group < end; group++)
                 {
                     for (std::size_t current = 0; current < group_length / 2; current++)
                     {
@@ -141,7 +141,7 @@ bool approx_equal(const std::vector<std::complex<double>>& v,
 int main()
 {
     const std::size_t exp_count = 10;
-    constexpr std::size_t total_data = 1 << 4;
+    constexpr std::size_t total_data = 1 << 5;
     std::vector<std::complex<double>> original(total_data), spectre(total_data), restored(total_data);
 
     std::cout << "Current dir: " << std::filesystem::current_path() << std::endl;
@@ -153,12 +153,6 @@ int main()
         return -1;
     }
     output << "T,Time,Acceleration\n";
-
-    //    for (std::size_t i = 0; i < total_data / 2; i++)
-    //    {
-    //        original[i] = i;
-    //        original[total_data - 1 - i] = i;
-    //    }
 
     randomize_vector(original);
     std::vector<std::complex<double>> original_copy = original;
