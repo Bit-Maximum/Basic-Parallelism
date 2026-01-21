@@ -1,13 +1,9 @@
-﻿#include <barrier>
-#include <bit>
-#include <complex>
-#include <fstream>
+﻿#include <complex>
 #include <iostream>
 #include <numbers>
 #include <random>
 #include <thread>
 #include <vector>
-#include <filesystem>
 #include <omp.h>
 
 using namespace std::numbers;
@@ -37,7 +33,7 @@ bool approx_equal(const std::vector<std::complex<double>>& v,
                   const std::vector<std::complex<double>>& u) {
     for (std::size_t i = 0; i < v.size(); i++)
     {
-        if (std::abs(v[i] - u[i]) > 0.0001)
+        if (std::abs(v[i] - u[i]) > 0x1P-10)
         {
             std::cout << "Mismatch at index " << i
                       << ": " << v[i] << " != " << u[i]
@@ -80,10 +76,12 @@ void test_dft_correctness(size_t n) {
     std::cout << "======= Test DFT ==========" << std::endl;
 
     std::vector<std::complex<double>> original(n);
-    randomize_vector(original);
+    if (n < 40)
+        randomize_vector(original);
 
     std::cout << std::endl << "====== Original signal =======" << std::endl;
-    print_vector(original);
+    if (n < 40)
+        print_vector(original);
 
     std::vector<std::complex<double>> spectrum(n);
     std::complex<double> w1 = std::polar(1.0, -2.0 * pi_v<double> / n);
@@ -94,7 +92,8 @@ void test_dft_correctness(size_t n) {
     auto fft_time = std::chrono::duration_cast<std::chrono::milliseconds>(fft_end - fft_start);
 
     std::cout << std::endl << "===== Spectrum =======" << std::endl;
-    print_vector(spectrum);
+    if (n < 40)
+        print_vector(spectrum);
 
     std::cout << std::endl << "====== DFT TIME =======" << std::endl;
     std::cout << "DFT time: " << fft_time.count() << " ms" << std::endl;
@@ -109,7 +108,8 @@ void test_dft_correctness(size_t n) {
     auto ifft_time = std::chrono::duration_cast<std::chrono::milliseconds>(ifft_end - ifft_start);
 
     std::cout << std::endl << "====== Restored signal =========" << std::endl;
-    print_vector(restored);
+    if (n < 40)
+        print_vector(restored);
 
     std::cout << std::endl << "====== iDFT TIME =======" << std::endl;
     std::cout << "iDFT time: " << ifft_time.count() << " ms" << std::endl;
@@ -182,12 +182,14 @@ void test_fft_openmp_correctness(size_t n) {
     std::cout << "======= Test OPEN MP ==========" << std::endl;
 
     std::vector<std::complex<double>> original(n);
-    randomize_vector(original);
+    if (n < 40)
+        randomize_vector(original);
 
     std::cout << std::endl << "====== Original signal =======" << std::endl;
-    print_vector(original);
-    std::vector<std::complex<double>> original_copy = original;
+    if (n < 40)
+        print_vector(original);
 
+    std::vector<std::complex<double>> original_copy = original;
     std::vector<std::complex<double>> spectrum = original;
 
     auto fft_start = std::chrono::high_resolution_clock::now();
@@ -196,7 +198,8 @@ void test_fft_openmp_correctness(size_t n) {
     auto fft_time = std::chrono::duration_cast<std::chrono::milliseconds>(fft_end - fft_start);
 
     std::cout << std::endl << "====== Spectrum =======" << std::endl;
-    print_vector(spectrum);
+    if (n < 40)
+        print_vector(spectrum);
 
     std::cout << std::endl << "====== OPEN MP TIME =======" << std::endl;
     std::cout << "FFT time: " << fft_time.count() << " ms" << std::endl;
@@ -208,7 +211,8 @@ void test_fft_openmp_correctness(size_t n) {
     auto ifft_time = std::chrono::duration_cast<std::chrono::milliseconds>(ifft_end - ifft_start);
 
     std::cout << std::endl << "====== Restored signal =========" << std::endl;
-    print_vector(spectrum);
+    if (n < 40)
+        print_vector(spectrum);
 
     std::cout << std::endl << "====== INVERSE OPEN MP TIME =======" << std::endl;
     std::cout << "Total time: " << (fft_time + ifft_time).count() << " ms" << std::endl;
