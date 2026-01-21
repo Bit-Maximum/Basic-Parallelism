@@ -87,18 +87,32 @@ void test_dft_correctness(size_t n) {
 
     std::vector<std::complex<double>> spectrum(n);
     std::complex<double> w1 = std::polar(1.0, -2.0 * pi_v<double> / n);
+
+    auto fft_start = std::chrono::high_resolution_clock::now();
     dft(original.data(), spectrum.data(), n, w1);
+    auto fft_end = std::chrono::high_resolution_clock::now();
+    auto fft_time = std::chrono::duration_cast<std::chrono::milliseconds>(fft_end - fft_start);
 
     std::cout << std::endl << "===== Spectrum =======" << std::endl;
     print_vector(spectrum);
 
+    std::cout << std::endl << "====== DFT TIME =======" << std::endl;
+    std::cout << "DFT time: " << fft_time.count() << " ms" << std::endl;
+
     // 3. Выполняем обратное DFT
     std::vector<std::complex<double>> restored(n);
     std::complex<double> w2 = std::polar(1.0, 2.0 * pi_v<double> / n);
+
+    auto ifft_start = std::chrono::high_resolution_clock::now();
     idft(spectrum.data(), restored.data(), n, w2);
+    auto ifft_end = std::chrono::high_resolution_clock::now();
+    auto ifft_time = std::chrono::duration_cast<std::chrono::milliseconds>(ifft_end - ifft_start);
 
     std::cout << std::endl << "====== Restored signal =========" << std::endl;
     print_vector(restored);
+
+    std::cout << std::endl << "====== iDFT TIME =======" << std::endl;
+    std::cout << "iDFT time: " << ifft_time.count() << " ms" << std::endl;
 
     std::cout << std::endl << "====== Check =========" << std::endl;
     if (!approx_equal(original, restored)) {
@@ -163,10 +177,56 @@ void ifft_openmp(std::complex<double>* data, size_t n) {
     }
 }
 
+
+void test_fft_openmp_correctness(size_t n) {
+    std::cout << "======= Test OPEN MP ==========" << std::endl;
+
+    std::vector<std::complex<double>> original(n);
+    randomize_vector(original);
+
+    std::cout << std::endl << "====== Original signal =======" << std::endl;
+    print_vector(original);
+    std::vector<std::complex<double>> original_copy = original;
+
+    std::vector<std::complex<double>> spectrum = original;
+
+    auto fft_start = std::chrono::high_resolution_clock::now();
+    fft_openmp(spectrum.data(), n);
+    auto fft_end = std::chrono::high_resolution_clock::now();
+    auto fft_time = std::chrono::duration_cast<std::chrono::milliseconds>(fft_end - fft_start);
+
+    std::cout << std::endl << "====== Spectrum =======" << std::endl;
+    print_vector(spectrum);
+
+    std::cout << std::endl << "====== OPEN MP TIME =======" << std::endl;
+    std::cout << "FFT time: " << fft_time.count() << " ms" << std::endl;
+
+
+    auto ifft_start = std::chrono::high_resolution_clock::now();
+    ifft_openmp(spectrum.data(), n);
+    auto ifft_end = std::chrono::high_resolution_clock::now();
+    auto ifft_time = std::chrono::duration_cast<std::chrono::milliseconds>(ifft_end - ifft_start);
+
+    std::cout << std::endl << "====== Restored signal =========" << std::endl;
+    print_vector(spectrum);
+
+    std::cout << std::endl << "====== INVERSE OPEN MP TIME =======" << std::endl;
+    std::cout << "Total time: " << (fft_time + ifft_time).count() << " ms" << std::endl;
+
+    if (!approx_equal(original_copy, spectrum)) {
+        std::cout << std::endl << "====== Error =========" << std::endl;
+    } else {
+        std::cout << std::endl << "====== OK =========" << std::endl;
+    }
+}
+
 int main()
 {
-    test_dft_correctness(8);
+    test_dft_correctness(1 << 4);
 
+    std::cout << std::endl << std::endl;
+
+    test_fft_openmp_correctness(1 << 4);
 
     return 0;
 }
