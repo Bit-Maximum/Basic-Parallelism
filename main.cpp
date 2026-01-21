@@ -8,8 +8,12 @@
 #include <thread>
 #include <vector>
 #include <filesystem>
+#include <omp.h>
 
 using namespace std::numbers;
+
+
+constexpr size_t RECURSION_THRESHOLD = 64;
 
 
 void print_vector(const std::vector<std::complex<double>>& v) {
@@ -103,6 +107,63 @@ void test_dft_correctness(size_t n) {
         std::cout << std::endl << "====== OK =========" << std::endl;
     }
 }
+
+void fft_openmp_core(std::complex<double>* data, size_t n, int inverse, size_t depth = 0) {
+
+    if (n <= 1) return;
+
+    std::vector<std::complex<double>> even(n/2), odd(n/2);
+
+#pragma omp parallel for if(depth == 0 && n > 1000)
+    for (size_t i = 0; i < n/2; i++) {
+        even[i] = data[2 * i];
+        odd[i] = data[2 * i + 1];
+    }
+
+#pragma omp task shared(even) if(depth < omp_get_max_task_depth() && n > 1000)
+    {
+        fft_openmp_core(even.data(), n / 2, inverse, depth + 1);
+    }
+
+#pragma omp task shared(odd) if(depth < omp_get_max_task_depth() && n > 1000)
+    {
+        fft_openmp_core(odd.data(), n / 2, inverse, depth + 1);
+    }
+
+#pragma omp taskwait
+
+#pragma omp parallel for if(depth == 0 && n > 1000)
+    for (size_t i = 0; i < n / 2; i++) {
+        double angle = (inverse == 1) ? -2.0 * pi_v<double> * i / n : 2.0 * pi_v<double> * i / n;
+        std::complex<double> w = std::polar(1.0, angle);
+
+        std::complex<double> t = w * odd[i];
+        data[i] = even[i] + t;
+        data[i + n / 2] = even[i] - t;
+    }
+}
+
+void fft_recursive(std::complex<double>* data, size_t n, int inverse) {
+#pragma omp parallel
+#pragma omp single nowait
+    {
+        fft_openmp_core(data, n, inverse, 0);
+    }
+}
+
+void fft_openmp(std::complex<double>* data, size_t n) {
+    fft_recursive(data, n, 1);
+}
+
+void ifft_openmp(std::complex<double>* data, size_t n) {
+    fft_recursive(data, n, -1);
+#pragma omp parallel for
+    for (size_t i = 0; i < n; i++) {
+        data[i] /= static_cast<double>(n);
+    }
+}
+
+
 
 // Зеркалит
 static unsigned mirror[16] = {0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15 };
