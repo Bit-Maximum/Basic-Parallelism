@@ -9,8 +9,100 @@
 #include <vector>
 #include <filesystem>
 
+using namespace std::numbers;
 
-void dft_generic(const std::complex<double>* time, std::complex<double>* spectrum, size_t n, std::complex<double> w);
+
+void print_vector(const std::vector<std::complex<double>>& v) {
+    for (std::size_t i = 0; i < v.size(); i++)
+    {
+        std::cout << "[" << i << "] " << std::fixed << v[i] << "\n";
+    }
+};
+
+void randomize_vector(std::vector<std::complex<double>>& v) {
+    std::uniform_real_distribution<double> unif(0, 100000);
+    static std::random_device rd;
+    std::default_random_engine re(rd());
+    for (auto & i : v)
+    {
+        i = unif(re);
+    }
+};
+
+bool approx_equal(const std::vector<std::complex<double>>& v,
+                  const std::vector<std::complex<double>>& u) {
+    for (std::size_t i = 0; i < v.size(); i++)
+    {
+        if (std::abs(v[i] - u[i]) > 0.0001)
+        {
+            std::cout << "Mismatch at index " << i
+                      << ": " << v[i] << " != " << u[i]
+                      << " (diff = " << std::abs(v[i] - u[i]) << ")"
+                      << std::endl;
+            return false;
+        }
+    }
+    return true;
+};
+
+
+void dft_generic(const std::complex<double>* input, std::complex<double>* output, size_t n, std::complex<double> w, int inverse) {
+
+    for (size_t k = 0; k < n; k++) {
+        std::complex<double> sum(0.0, 0.0);
+        std::complex<double> w_k = std::pow(w, static_cast<double>(k));
+        std::complex<double> w_power = 1.0;
+
+        for (size_t m = 0; m < n; m++) {
+            sum += input[m] * w_power;
+            w_power *= w_k;
+        }
+
+        output[k] = (inverse == -1) ? sum / static_cast<double>(n) : sum;
+    }
+}
+
+void dft(const std::complex<double>* time, std::complex<double>* spectrum, size_t n, std::complex<double> w)
+{
+    dft_generic(time, spectrum, n, w, 1);
+}
+
+void idft(const std::complex<double>* spectrum, std::complex<double>* restored, size_t n, std::complex<double> w)
+{
+    dft_generic(spectrum, restored, n, w, -1);
+}
+
+void test_dft_correctness(size_t n) {
+    std::cout << "======= Test DFT ==========" << std::endl;
+
+    std::vector<std::complex<double>> original(n);
+    randomize_vector(original);
+
+    std::cout << std::endl << "====== Original signal =======" << std::endl;
+    print_vector(original);
+
+    std::vector<std::complex<double>> spectrum(n);
+    std::complex<double> w1 = std::polar(1.0, -2.0 * pi_v<double> / n);
+    dft(original.data(), spectrum.data(), n, w1);
+
+    std::cout << std::endl << "===== Spectrum =======" << std::endl;
+    print_vector(spectrum);
+
+    // 3. Выполняем обратное DFT
+    std::vector<std::complex<double>> restored(n);
+    std::complex<double> w2 = std::polar(1.0, 2.0 * pi_v<double> / n);
+    idft(spectrum.data(), restored.data(), n, w2);
+
+    std::cout << std::endl << "====== Restored signal =========" << std::endl;
+    print_vector(restored);
+
+    std::cout << std::endl << "====== Check =========" << std::endl;
+    if (!approx_equal(original, restored)) {
+        std::cout << std::endl << "====== Error =========" << std::endl;
+    } else {
+        std::cout << std::endl << "====== OK =========" << std::endl;
+    }
+}
 
 // Зеркалит
 static unsigned mirror[16] = {0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15 };
@@ -110,41 +202,11 @@ void inverse_fft(const std::complex<double>* inp, std::complex<double>* out, std
     }
 }
 
-void print_vector(const std::vector<std::complex<double>>& v) {
-    for (std::size_t i = 0; i < v.size(); i++)
-    {
-        std::cout << "[" << i << "] " << std::fixed << v[i] << "\n";
-    }
-};
-
-void randomize_vector(std::vector<std::complex<double>>& v) {
-    std::uniform_real_distribution<double> unif(0, 100000);
-    static std::random_device rd;
-    std::default_random_engine re(rd());
-    for (auto & i : v)
-    {
-        i = unif(re);
-    }
-};
-
-bool approx_equal(const std::vector<std::complex<double>>& v,
-                       const std::vector<std::complex<double>>& u) {
-    for (std::size_t i = 0; i < v.size(); i++)
-    {
-        if (std::abs(v[i] - u[i]) > 0.0001)
-        {
-            std::cout << "Mismatch at index " << i
-                      << ": " << v[i] << " != " << u[i]
-                      << " (diff = " << std::abs(v[i] - u[i]) << ")"
-                      << std::endl;
-            return false;
-        }
-    }
-    return true;
-};
 
 int main()
 {
+    test_dft_correctness(8);
+
     const std::size_t exp_count = 10;
     constexpr std::size_t total_data = 1 << 5;
     std::vector<std::complex<double>> original(total_data), spectre(total_data), restored(total_data);
