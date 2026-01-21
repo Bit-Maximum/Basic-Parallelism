@@ -9,6 +9,9 @@
 #include <vector>
 #include <filesystem>
 
+
+void dft_generic(const std::complex<double>* time, std::complex<double>* spectrum, size_t n, std::complex<double> w);
+
 // Зеркалит
 static unsigned mirror[16] = {0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15 };
 
@@ -44,12 +47,14 @@ struct thread_range
 
 thread_range thread_task_range(std::size_t task_count, std::size_t thread_count, std::size_t thread_id)
 {
-    auto b = task_count % thread_count;
-    auto s = task_count / thread_count;
-    if (thread_id < b) b = ++s * thread_id;
-    else b += s * thread_id;
-    size_t e = b + s;
-    return { b, e };
+    auto tail = task_count % thread_count;
+    auto task_size = task_count / thread_count;
+    if (thread_id < tail)
+        tail = ++task_size * thread_id;
+    else
+        tail += task_size * thread_id;
+    size_t end = tail + task_size;
+    return {tail, end };
 }
 
 void fft_core(const std::complex<double>* inp, std::complex<double>* out, std::size_t total_data, int inverse, std::size_t thread_count)
