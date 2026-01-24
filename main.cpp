@@ -5,12 +5,12 @@
 #include <thread>
 #include <vector>
 #include <omp.h>
+#include <filesystem>
+#include <fstream>
 
 using namespace std::numbers;
 
-
-constexpr size_t RECURSION_THRESHOLD = 64;
-
+constexpr size_t MAX_TASK_DEPTH = 100;
 
 void print_vector(const std::vector<std::complex<double>>& v) {
     for (std::size_t i = 0; i < v.size(); i++)
@@ -134,12 +134,12 @@ void fft_openmp_core(std::complex<double>* data, size_t n, int inverse, size_t d
         odd[i] = data[2 * i + 1];
     }
 
-#pragma omp task shared(even) if(depth < omp_get_max_task_depth() && n > 1000)
+#pragma omp task shared(even) if(depth < MAX_TASK_DEPTH && n > 1000)
     {
         fft_openmp_core(even.data(), n / 2, inverse, depth + 1);
     }
 
-#pragma omp task shared(odd) if(depth < omp_get_max_task_depth() && n > 1000)
+#pragma omp task shared(odd) if(depth < MAX_TASK_DEPTH && n > 1000)
     {
         fft_openmp_core(odd.data(), n / 2, inverse, depth + 1);
     }
@@ -224,13 +224,77 @@ void test_fft_openmp_correctness(size_t n) {
     }
 }
 
+
+void speedtest_fft_openmp(size_t n, size_t exp_count) {
+    std::cout << "======= SPEEDTEST OPEN MP FFT ==========" << std::endl;
+
+    std::cout << "Current dir: " << std::filesystem::current_path() << std::endl;
+    auto base_dir = std::filesystem::current_path().parent_path();
+    std::ofstream output(base_dir.append("output.csv"));
+    if (!output.is_open())
+    {
+        std::cout << "Error while opening file" << std::endl;
+        return;
+    }
+
+    output << "T,Time,Avg,Acceleration\n";
+
+    std::vector<std::complex<double>> original(n);
+    randomize_vector(original);
+
+    std::vector<std::complex<double>> original_copy = original;
+
+    double time_sum_1;
+    for (int thread_num = 1; thread_num <= std::thread::hardware_concurrency(); thread_num++) {
+        omp_set_num_threads(thread_num);
+
+        double time_sum = 0;
+        auto t0 = std::chrono::steady_clock::now();
+
+        original = original_copy;
+
+        for (size_t exp = 0; exp < exp_count; exp++) {
+
+            std::vector<std::complex<double>> spectrum = original;
+            std::vector<std::complex<double>> restored(n);
+
+            auto t1 = std::chrono::high_resolution_clock::now();
+            fft_openmp(spectrum.data(), n);
+            ifft_openmp(spectrum.data(), n);
+            auto t2 = std::chrono::high_resolution_clock::now();
+            time_sum += std::chrono::duration_cast<std::chrono::milliseconds>(t2 - t1).count();
+
+            if (!approx_equal(original_copy, spectrum)) {
+                std::cout << "Warning: FFT/IFFT mismatch in experiment " << exp + 1
+                          << " with " << thread_num << " thread_num\n";
+            }
+        }
+
+
+        auto total_time = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0);
+
+        if (thread_num == 1) {
+            time_sum_1 = time_sum;
+        }
+
+    std::cout << "FFT: T = " << thread_num << "\t| total experiment time: " << total_time.count() << "\t| avg fft time = "
+              << time_sum / exp_count << "\tacceleration = " << (time_sum_1 / exp_count) / (time_sum / exp_count) << "\n";
+
+    output << thread_num << "," << total_time.count() << "," << time_sum / exp_count << "," << (time_sum_1 / exp_count) / (time_sum / exp_count) << std::endl;
+
+    }
+
+    output.close();
+}
+
 int main()
 {
-    test_dft_correctness(1 << 4);
+    //    test_dft_correctness(1 << 4);
 
-    std::cout << std::endl << std::endl;
+    //    std::cout << std::endl << std::endl;
 
-    test_fft_openmp_correctness(1 << 4);
+    //    test_fft_openmp_correctness(1 << 4);
 
+    speedtest_fft_openmp(1 << 14, 5);
     return 0;
 }
