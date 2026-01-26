@@ -1,14 +1,16 @@
 cmake_minimum_required(VERSION 3.28)
 project(Parallelism)
 
-set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD 23)
 
-find_package(OpenMP)
 
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++20 -fopenmp")
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -march=native")
+set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -march=native")
+#set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -mavx512f")
 
-add_executable(Parallelism
-        main.cpp
+#set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -O3 -march=native -mavx512f -mavx512dq")
+#set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -O3 -march=native -mavx512f -mavx512dq")
+
+
+add_executable(Parallelism main.cpp
 )
-
-
