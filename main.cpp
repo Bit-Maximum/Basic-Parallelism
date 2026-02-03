@@ -125,6 +125,17 @@ void speedtest_avg_openmp(size_t n, size_t exp_count) {
 
 int main()
 {
+    unsigned int n = 1 << 4;
+    double* p = static_cast<double*>(malloc(n * sizeof(double)));
+
+    for (size_t i = 0; i < n; i++) {
+        p[i] = (double)i;
+        std::cout << i << " ";
+    }
+
+    std::cout << std::endl << av_omp_4(p, n) << std::endl;
+
+
     speedtest_avg_openmp(1 << 25, 5);
     return 0;
 }
